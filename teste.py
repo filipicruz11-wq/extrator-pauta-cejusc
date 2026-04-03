@@ -31,7 +31,7 @@ def extrair_dados_pauta_judicial(texto_pauta):
         else:
             nome_passivo = "NÃO IDENTIFICADO"
 
-        # Montagem do texto conforme o NOVO PADRÃO solicitado
+        # Montagem do texto com o TRAVESSÃO ajustado
         item = (
             f"FEITO N.º - {num_processo}.\n"
             f"REQUERENTE/RECLAMANTE – {nome_ativo}.\n"
@@ -42,17 +42,15 @@ def extrair_dados_pauta_judicial(texto_pauta):
     return "\n\n\n".join(resultados)
 
 def gerar_rtf(texto):
-    # O segredo para os acentos no RTF é usar a codificação 'ansicpg1252' (Padrão Windows Brasil)
-    # E formatar caracteres especiais para o padrão RTF
+    # Codificação para garantir acentos no Windows (ANSI 1252)
     conteudo_rtf = texto.replace('\n', '\\par\n')
     
-    # Cabeçalho RTF robusto para aceitar acentuação e formatação de espaçamento
     cabecalho = r"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}}"
-    configuracoes = r"\f0\fs24\sa0\sl240\slmult1 " # Fonte 12, Espaço 0 após, Espaçamento Simples
+    configuracoes = r"\f0\fs24\sa0\sl240\slmult1 " 
     
     rtf_final = cabecalho + configuracoes + conteudo_rtf + "}"
     
-    # Transformamos para bytes usando latin-1 para garantir que o Word leia os acentos corretamente
+    # Exporta usando latin-1 para compatibilidade total de acentos com o Word
     return rtf_final.encode('latin-1', errors='ignore')
 
 # --- Interface Streamlit ---
@@ -69,7 +67,7 @@ if st.button("GERAR TEXTO FORMATADO"):
         if resultado:
             st.success("Dados processados com sucesso!")
             
-            # Exibição na tela
+            # Exibição na tela (Pré-visualização)
             st.text_area("PRÉ-VISUALIZAÇÃO:", value=resultado, height=300)
             
             # Gerar arquivo para download
