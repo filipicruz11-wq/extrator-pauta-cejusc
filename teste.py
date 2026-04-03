@@ -8,11 +8,11 @@ def extrair_dados_pauta_judicial(texto_pauta):
     resultados = []
 
     for num_processo, conteudo_bloco in blocos:
-        # Busca Requerentes/Herdeiros
+        # Busca Requerentes/Herdeiros/Inventariantes
         termos_ativos = r'(?:Reqte|Herdeiro|Herdeira|Inventariante)\s+:\s+(.+)'
         lista_ativos = re.findall(termos_ativos, conteudo_bloco)
 
-        # Busca Requeridos/Invtados
+        # Busca Requeridos/Invtados/Autor da Herança
         termos_passivos = r'(?:Reqd[oa]|Invtado|Autor da Herança)\s+:\s+(.+)'
         lista_passivos = re.findall(termos_passivos, conteudo_bloco)
 
@@ -31,45 +31,50 @@ def extrair_dados_pauta_judicial(texto_pauta):
         else:
             nome_passivo = "NÃO IDENTIFICADO"
 
-        # Montagem do texto em CAIXA ALTA
+        # Montagem do texto conforme o NOVO PADRÃO solicitado
         item = (
-            f"PROCESSO: {num_processo.upper()}.\n"
-            f"REQUERENTE: {nome_ativo}.\n"
-            f"REQUERIDA: {nome_passivo}."
+            f"FEITO N.º - {num_processo}.\n"
+            f"REQUERENTE/RECLAMANTE – {nome_ativo}.\n"
+            f"REQUERIDO/RECLAMADO – {nome_passivo}."
         )
         resultados.append(item)
     
-    # Separar por 2 linhas em branco conforme solicitado
     return "\n\n\n".join(resultados)
 
 def gerar_rtf(texto):
-    # Cabeçalho RTF para espaçamento 1.0 e sem espaços extras entre parágrafos (\sa0)
-    # Substitui quebras de linha por comandos RTF (\par)
+    # O segredo para os acentos no RTF é usar a codificação 'ansicpg1252' (Padrão Windows Brasil)
+    # E formatar caracteres especiais para o padrão RTF
     conteudo_rtf = texto.replace('\n', '\\par\n')
-    rtf_final = r"{\rtf1\ansi\deff0 {\fonttbl {\f0 Arial;}} \f0\fs24 \sa0 \sl240 \slmult1 " + conteudo_rtf + "}"
-    return rtf_final
+    
+    # Cabeçalho RTF robusto para aceitar acentuação e formatação de espaçamento
+    cabecalho = r"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}}"
+    configuracoes = r"\f0\fs24\sa0\sl240\slmult1 " # Fonte 12, Espaço 0 após, Espaçamento Simples
+    
+    rtf_final = cabecalho + configuracoes + conteudo_rtf + "}"
+    
+    # Transformamos para bytes usando latin-1 para garantir que o Word leia os acentos corretamente
+    return rtf_final.encode('latin-1', errors='ignore')
 
 # --- Interface Streamlit ---
-st.set_page_config(page_title="Extrator RTF - CEJUSC", layout="wide")
+st.set_page_config(page_title="Extrator Judiciário", layout="wide")
 
-st.title("⚖️ Extrator de Pauta (RTF + CAIXA ALTA)")
+st.title("⚖️ Extrator de Pauta Araçatuba")
 
-texto_entrada = st.text_area("COLE A PAUTA AQUI:", height=250)
+texto_entrada = st.text_area("COLE A PAUTA BRUTA ABAIXO:", height=250)
 
-if st.button("PROCESSAR PAUTA"):
+if st.button("GERAR TEXTO FORMATADO"):
     if texto_entrada.strip():
         resultado = extrair_dados_pauta_judicial(texto_entrada)
         
         if resultado:
-            st.success("Processado com sucesso!")
+            st.success("Dados processados com sucesso!")
             
             # Exibição na tela
             st.text_area("PRÉ-VISUALIZAÇÃO:", value=resultado, height=300)
             
-            # Preparação do arquivo RTF
+            # Gerar arquivo para download
             dados_rtf = gerar_rtf(resultado)
             
-            # Botão de Download
             st.download_button(
                 label="📥 BAIXAR ARQUIVO .RTF",
                 data=dados_rtf,
@@ -77,6 +82,6 @@ if st.button("PROCESSAR PAUTA"):
                 mime="application/rtf"
             )
         else:
-            st.error("Nenhum processo encontrado.")
+            st.error("Nenhum processo encontrado no texto.")
     else:
-        st.warning("Cole o texto antes de processar.")
+        st.warning("O campo está vazio.")
